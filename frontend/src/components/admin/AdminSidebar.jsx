@@ -8,6 +8,7 @@ const items = [
   ["Tafsirs", "/admin/tafsirs", "☾"],
   ["Événements", "/admin/events", "◆"],
   ["Messages", "/admin/contacts", "✉"],
+  ["Présences cérémonie", "/admin/attendance", "✓"],
 ];
 
 export default function AdminSidebar() {

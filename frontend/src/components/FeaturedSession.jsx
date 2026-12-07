@@ -185,7 +185,7 @@ export default function FeaturedSession() {
               {event.registration_enabled && (
                 <a
                   className="event-registration-link"
-                  href={event.registration_url || '/#contact'}
+                  href={event.registration_url || '/inscription-ceremonie'}
                   target={event.registration_url ? '_blank' : undefined}
                   rel={event.registration_url ? 'noreferrer' : undefined}
                 >

@@ -16,6 +16,8 @@ import AdminSeries from './pages/admin/AdminSeries'
 import AdminTafsirs from './pages/admin/AdminTafsirs'
 import AdminEvents from './pages/admin/AdminEvents'
 import AdminContacts from './pages/admin/AdminContacts'
+import CeremonyRegistration from './pages/CeremonyRegistration'
+import AdminAttendance from './pages/admin/AdminAttendance'
 
 function ScrollManager() {
   const { pathname, hash } = useLocation()
@@ -39,6 +41,7 @@ function PublicShell() {
     {!isAdmin && <Navbar />}
     <Routes>
       <Route path="/" element={<Home />} />
+      <Route path="/inscription-ceremonie" element={<CeremonyRegistration />}/>
       <Route path="/soirees" element={<Soirees />} />
       <Route path="/soirees/:slug" element={<SoireeDetail />} />
       <Route path="/series" element={<Series />} />
@@ -52,6 +55,7 @@ function PublicShell() {
       <Route path="/admin/tafsirs" element={<AdminTafsirs />} />
       <Route path="/admin/events" element={<AdminEvents />} />
       <Route path="/admin/contacts" element={<AdminContacts />} />
+      <Route path="/admin/attendance" element={<AdminAttendance />} />
       <Route path="*" element={<main className="section"><div className="container"><h1>Page introuvable</h1><p>Cette page n’existe pas.</p></div></main>} />
     </Routes>
     {!isAdmin && <Footer />}

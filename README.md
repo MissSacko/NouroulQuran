@@ -128,3 +128,35 @@ Ouvrir `/admin/login` et saisir la valeur de `ADMIN_API_KEY` définie dans le `.
 - Configurer `FRONTEND_ORIGIN` et `VITE_API_URL` avec les domaines de déploiement réels.
 - Vérifier que la base a été migrée avant de démarrer l’application.
 - Vérifier les autorisations de partage des liens Google Drive et tester chaque page sur mobile.
+
+
+## Module de gestion des présences — cérémonie Nouroul Qur’An
+
+Le module `/admin/attendance` ajoute un registre central de participants, le pointage par QR code (caméra du téléphone) et la saisie manuelle du matricule. Les doubles pointages simultanés sont bloqués par une mise à jour conditionnelle en base de données.
+
+### Mise à jour après récupération de cette version
+
+**Backend**
+1. Dans `backend/`, active l'environnement virtuel.
+2. Installe les dépendances existantes si nécessaire.
+3. Crée puis applique la migration :
+   ```bash
+   flask --app run.py db migrate -m "add ceremony attendance"
+   flask --app run.py db upgrade
+   ```
+   Si ta configuration Flask n'expose pas la commande `db` avec `run.py`, utilise la commande Flask habituelle du projet ou génère la migration avec `flask --app app.app db migrate -m "add ceremony attendance"`.
+4. Redémarre le backend.
+
+**Frontend**
+1. Dans `frontend/`, exécute `npm install` (le scanner `html5-qrcode` est une nouvelle dépendance).
+2. Exécute `npm run build` pour vérifier, puis redémarre/redéploie le frontend.
+
+### Importer les inscriptions
+1. Depuis Google Sheets, ouvre l'onglet qui contient les réponses réelles.
+2. Fichier → Télécharger → Valeurs séparées par des virgules (.csv).
+3. Dans `/admin/attendance`, clique sur « Importer CSV ».
+4. Vérifie les participants et leurs matricules avant le jour de l'événement.
+
+Les colonnes reconnues incluent « Nom et prénoms », « Matricule », « Adresse e-mail », « Numéro de téléphone », « Commune de résidence » et « Organisation /association ». Les matricules déjà présents dans le CSV sont conservés ; en leur absence, des matricules `NQ-2026-0001` sont attribués.
+
+**Accès agents :** cette première version réutilise la clé administrateur existante. Plusieurs téléphones peuvent être connectés en même temps, mais tous utilisent cette clé ; chaque agent saisit son nom avant le pointage. Prévoir une authentification individuelle avant d'ouvrir l'administration à un public plus large.

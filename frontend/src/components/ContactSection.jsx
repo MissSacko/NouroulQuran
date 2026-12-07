@@ -61,7 +61,7 @@ export default function ContactSection() {
         <div>
           <div className="eyebrow">Un pas vers la communauté</div>
 
-          <h2 className="serif">Et si vous méditiez avec nous ?</h2>
+          <h2 className="serif">Et si vous nous integrer la communauté ?</h2>
 
           <p>
             Rejoignez Nouroul Qur’An et grandissez avec nous à travers

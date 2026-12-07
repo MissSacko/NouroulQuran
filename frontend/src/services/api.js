@@ -256,5 +256,61 @@ export async function submitContact(data) {
 }
 export async function getAdminContacts() { return adminRequest("/contacts"); }
 export async function updateAdminContact(id, data) { return adminRequest(`/contacts/${id}`, { method: "PATCH", body: JSON.stringify(data) }); }
-export async function deleteAdminContact(id) { return adminRequest(`/contacts/${id}`, { method: "DELETE" }); }
- 
+export async function deleteAdminContact(id) {
+  return adminRequest(`/contacts/${id}`, {
+    method: "DELETE",
+  });
+}
+export async function deleteAttendanceParticipant(id) {
+  return adminRequest(`/attendance/participants/${id}`, {
+    method: "DELETE",
+  });
+} 
+
+// =====================================================
+// CÉRÉMONIE — GESTION DES PRÉSENCES
+// =====================================================
+
+export async function getAttendanceStats() {
+  return adminRequest("/attendance/stats");
+}
+
+export async function getAttendanceParticipants({ search = "", status = "all" } = {}) {
+  const params = new URLSearchParams({ status });
+  if (search) params.set("search", search);
+  return adminRequest(`/attendance/participants?${params.toString()}`);
+}
+
+export async function checkInParticipant(matricule, agent_name) {
+  return adminRequest("/attendance/check-in", {
+    method: "POST",
+    body: JSON.stringify({ matricule, agent_name }),
+  });
+}
+
+export async function importAttendanceParticipants(file) {
+  const form = new FormData();
+  form.append("file", file);
+  const key = getAdminKey();
+  return request(`${API_URL}/admin/attendance/import`, {
+    method: "POST",
+    headers: key ? { "X-Admin-Key": key } : {},
+    body: form,
+  });
+}
+  
+// =====================================================
+// INSCRIPTION PUBLIQUE À LA CÉRÉMONIE
+// =====================================================
+
+export async function submitCeremonyRegistration(data) {
+  return request(`${API_URL}/ceremony/register`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(data),
+  });
+}
+
+

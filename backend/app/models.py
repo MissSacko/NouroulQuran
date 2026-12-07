@@ -694,3 +694,37 @@ class ContactSubmission(TimestampMixin, db.Model):
             "message": self.message,
             "is_processed": self.is_processed,
         }
+
+
+# ============================================================
+# CÉRÉMONIE — PARTICIPANTS ET POINTAGE
+# ============================================================
+
+class CeremonyParticipant(db.Model):
+    __tablename__ = "ceremony_participants"
+
+    id = db.Column(db.Integer, primary_key=True)
+    matricule = db.Column(db.String(40), unique=True, nullable=False, index=True)
+    full_name = db.Column(db.String(255), nullable=False, index=True)
+    email = db.Column(db.String(255), nullable=True, index=True)
+    phone = db.Column(db.String(60), nullable=True)
+    commune = db.Column(db.String(150), nullable=True)
+    organization = db.Column(db.String(255), nullable=True)
+    is_present = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    checked_in_at = db.Column(db.DateTime, nullable=True)
+    checked_in_by = db.Column(db.String(150), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "matricule": self.matricule,
+            "full_name": self.full_name,
+            "email": self.email,
+            "phone": self.phone,
+            "commune": self.commune,
+            "organization": self.organization,
+            "is_present": self.is_present,
+            "checked_in_at": self.checked_in_at.isoformat() if self.checked_in_at else None,
+            "checked_in_by": self.checked_in_by,
+        }

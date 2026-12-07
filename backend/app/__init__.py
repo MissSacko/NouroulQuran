@@ -22,6 +22,7 @@ def create_app():
 
     from .routes.public import public_bp
     from .routes.admin import admin_bp
+    from .routes.attendance import attendance_bp
 
     app.register_blueprint(
         public_bp,
@@ -31,6 +32,11 @@ def create_app():
     app.register_blueprint(
         admin_bp,
         url_prefix="/api/admin"
+    )
+
+    app.register_blueprint(
+        attendance_bp,
+        url_prefix="/api/admin/attendance"
     )
 
     @app.get("/api/health")

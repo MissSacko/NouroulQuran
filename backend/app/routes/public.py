@@ -1,6 +1,9 @@
 
 from flask import Blueprint, jsonify, request
-from ..models import Series, Soiree, Tafsir, Event, Surah, ContactSubmission
+from ..models import Series, Soiree, Tafsir, Event, Surah, ContactSubmission, CeremonyParticipant
+
+import re
+import uuid
 from ..extensions import db
 from flask import jsonify, request, current_app
 import os
@@ -240,3 +243,81 @@ Message :
     return jsonify({
         "message": "Votre message a bien été envoyé au club Nouroul Qur’An."
     }), 200
+
+
+# =====================================================
+# INSCRIPTION À LA CÉRÉMONIE DE LANCEMENT
+# =====================================================
+
+@public_bp.post("/ceremony/register")
+def register_ceremony_participant():
+
+    data = request.get_json(silent=True) or {}
+
+    full_name = (data.get("full_name") or "").strip()
+    email = (data.get("email") or "").strip().lower()
+    phone = (data.get("phone") or "").strip()
+    commune = (data.get("commune") or "").strip()
+    organization = (data.get("organization") or "").strip()
+
+    # Vérification des champs obligatoires
+    if not full_name or not email or not phone or not commune:
+        return jsonify({
+            "error": "Merci de renseigner tous les champs obligatoires."
+        }), 400
+
+    # Vérification du format de l'adresse e-mail
+    email_pattern = r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$"
+
+    if not re.match(email_pattern, email):
+        return jsonify({
+            "error": "L'adresse e-mail renseignée n'est pas valide."
+        }), 400
+
+    # Vérification du numéro ivoirien : exactement 10 chiffres
+    if not re.fullmatch(r"\d{10}", phone):
+        return jsonify({
+            "error": "Le numéro de téléphone doit contenir exactement 10 chiffres."
+        }), 400
+
+    # Empêcher les inscriptions en double
+    existing = CeremonyParticipant.query.filter(
+        db.or_(
+            CeremonyParticipant.email == email,
+            CeremonyParticipant.phone == phone
+        )
+    ).first()
+
+    if existing:
+        return jsonify({
+            "error": "Une inscription existe déjà avec cet e-mail ou ce numéro de téléphone.",
+            "matricule": existing.matricule
+        }), 409
+
+    # Création du participant
+    participant = CeremonyParticipant(
+        matricule=f"NQ-2026-PENDING-{uuid.uuid4().hex[:10].upper()}",
+        full_name=full_name,
+        email=email,
+        phone=phone,
+        commune=commune,
+        organization=organization or None,
+        is_present=False,
+    )
+
+    db.session.add(participant)
+    db.session.flush()
+
+    # Attribution du matricule définitif
+    participant.matricule = f"NQ-2026-{participant.id:04d}"
+
+    db.session.commit()
+
+    return jsonify({
+        "message": "Inscription enregistrée avec succès.",
+        "participant": {
+            "full_name": participant.full_name,
+            "matricule": participant.matricule,
+            "email": participant.email,
+        }
+    }), 201

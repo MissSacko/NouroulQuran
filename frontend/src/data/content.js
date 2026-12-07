@@ -15,11 +15,11 @@ export const activities = [
 ]
 
 export const gallery = [
-  ['Cercle de lecture', 'https://images.unsplash.com/photo-1519682337058-a94d519337bc?auto=format&fit=crop&w=1200&q=85'],
+  ['Cercle de lecture', 'https://i.pinimg.com/1200x/4f/5c/b5/4f5cb57847a3dfa26844f61cd3596a9e.jpg'],
   ['Échange après la séance', 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=900&q=85'],
   ['Transmission et écoute', 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=900&q=85'],
   ['Un moment de méditation', 'https://images.unsplash.com/photo-1499209974431-9dddcece7f88?auto=format&fit=crop&w=900&q=85'],
-  ['La force du collectif', 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=900&q=85'],
+  ['Dons pendant Ramadan', 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=900&q=85'],
 ]
 
 export const team = [
