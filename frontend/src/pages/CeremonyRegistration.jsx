@@ -120,35 +120,36 @@ export default function CeremonyRegistration() {
           Retour au site
         </Link>
 
-        <header className="ceremony-register-heading">
-          <span className="ceremony-eyebrow">
-            NOUROUL QUR’AN · MÉDITONS SUR LES VERSETS DU CORAN
-          </span>
+        
+<header className="ceremony-register-heading">
+  <span className="ceremony-eyebrow">
+    NOUROUL QUR’AN
+  </span>
 
-          <h1>Cérémonie de lancement</h1>
+  <h1>Cérémonie de lancement</h1>
 
-          <p>
-            Rejoignez-nous pour célébrer le lancement
-            du club Nouroul Qur’An.
-          </p>
+  <p className="ceremony-heading-description">
+    Nous serons heureux de vous accueillir.
+  </p>
 
-          <div className="ceremony-meta">
-            <span>
-              <CalendarDays size={17} />
-              Samedi 26 décembre 2026
-            </span>
+  <div className="ceremony-meta">
+    <span>
+      <CalendarDays size={16} />
+      26 décembre 2026
+    </span>
 
-            <span>
-              <Clock3 size={17} />
-              08h00 – 17h00
-            </span>
+    <span>
+      <Clock3 size={16} />
+      08h00 – 17h00
+    </span>
 
-            <span>
-              <MapPin size={17} />
-              Mosquée Firad — Angré, Abidjan
-            </span>
-          </div>
-        </header>
+    <span>
+      <MapPin size={16} />
+      Mosquée Firad — Angré Cocody
+    </span>
+  </div>
+</header>
+
 
         {!result ? (
           <section className="ceremony-register-card">

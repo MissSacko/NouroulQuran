@@ -18,11 +18,27 @@ const PROGRAMME = [
   'Conférence',
   'Concours Al-Ilm',
 ]
+const DEFAULT_EVENT = {
+  title: "Cérémonie de lancement du club Nouroul Qur’An",
+  description:
+    "Rejoignez-nous pour une journée de partage, de méditation et de fraternité autour du Coran.",
+  date: "2026-12-26",
+  start_time: "08:00",
+  location: "Mosquée Firad — Angré, Abidjan",
+  countdown_enabled: true,
+  registration_enabled: true,
+  registration_url: "/inscription-ceremonie",
+}
 
 function getRemaining(date, time) {
   if (!date) return null
 
-  const target = new Date(`${date}T${time || '00:00'}:00`)
+  const normalizedTime = (time || "00:00")
+    .replace("h", ":")
+    .replace(/\s/g, "")
+
+  const target = new Date(`${date}T${normalizedTime}:00`)
+
   if (Number.isNaN(target.getTime())) return null
 
   const distance = Math.max(0, target.getTime() - Date.now())
@@ -59,8 +75,9 @@ function getDateParts(value) {
 }
 
 export default function FeaturedSession() {
-  const [event, setEvent] = useState(null)
-  const [remaining, setRemaining] = useState(null)
+  const [event, setEvent] = useState(DEFAULT_EVENT)
+  const [remaining, setRemaining] = useState(
+  getRemaining(DEFAULT_EVENT.date, DEFAULT_EVENT.start_time))
   const [programmeOpen, setProgrammeOpen] = useState(false)
 
   useEffect(() => {
@@ -94,7 +111,6 @@ export default function FeaturedSession() {
     return () => window.clearInterval(timer)
   }, [event])
 
-  if (!event) return null
 
   const dateParts = getDateParts(event.date)
 
