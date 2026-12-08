@@ -135,7 +135,7 @@ export default function CeremonyRegistration() {
           <div className="ceremony-meta">
             <span>
               <CalendarDays size={17} />
-              Samedi 19 décembre 2026
+              Samedi 26 décembre 2026
             </span>
 
             <span>
@@ -373,7 +373,7 @@ export default function CeremonyRegistration() {
 
         <div className="ceremony-ticket-details">
         <strong>CÉRÉMONIE DE LANCEMENT</strong>
-        <span>Samedi 19 décembre 2026</span>
+        <span>Samedi 26 décembre 2026</span>
         <span>08h00 – 17h00</span>
         <span>Mosquée Firad — Angré, Abidjan</span>
         </div>
@@ -406,8 +406,7 @@ export default function CeremonyRegistration() {
             )}
 
             <p className="ceremony-ticket-note">
-              Pensez à faire une capture d’écran de ce billet
-              et conservez-le pour le jour de la cérémonie.
+              Pensez bien conservez ce billet  pour le jour de la cérémonie.
             </p>
 
             <a
