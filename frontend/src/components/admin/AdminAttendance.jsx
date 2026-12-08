@@ -29,6 +29,7 @@ export default function AdminAttendance() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
   const [scannerOn, setScannerOn] = useState(false);
+  const [scanResult, setScanResult] = useState(null);
 
   const refresh = useCallback(async () => {
     const [nextStats, rows] = await Promise.all([
@@ -69,94 +70,104 @@ export default function AdminAttendance() {
   }, [search, status]);
 
   async function validate(code) {
-    const clean = (code || "").trim().toUpperCase();
-    if (!clean) return;
+  const clean = (code || "").trim().toUpperCase();
+  if (!clean) return;
 
-    if (!agent.trim()) {
-      setMessage({
-        type: "error",
-        text: "Saisis d'abord le nom de l'agent d'accueil."
-      });
-      return;
-    }
+  if (!agent.trim()) {
+    setMessage({
+      type: "error",
+      text: "Saisis d'abord le nom de l'agent d'accueil."
+    });
+    return;
+  }
 
-    if (busy) return;
+  if (busy) return;
 
-    setBusy(true);
-    setMessage(null);
+  setBusy(true);
+  setMessage(null);
+  setScanResult(null);
 
+  try {
+    localStorage.setItem("nq_attendance_agent", agent.trim());
+
+    const result = await checkInParticipant(clean, agent.trim());
+    playScanSound("success");
+    // Afficher les informations du participant
+    setScanResult(result.participant);
+
+    setManualCode("");
+
+    // Fermer automatiquement la caméra
+    setScannerOn(false);
+
+    // Actualiser les statistiques et la liste
+    await refresh();
+
+  } catch (e) {
+    playScanSound("error");
+    setMessage({
+      
+      type: "error",
+      text: e.message || "Pointage impossible."
+    });
+
+    await refresh().catch(() => {});
+  } finally {
+    setBusy(false);
+  }
+}
+
+  useEffect(() => {
+  if (!scannerOn) return undefined;
+
+  let scanner;
+  let stopped = false;
+
+  const start = async () => {
     try {
-      localStorage.setItem("nq_attendance_agent", agent.trim());
+      scanner = new Html5Qrcode("nq-qr-reader");
 
-      const result = await checkInParticipant(clean, agent.trim());
+      await scanner.start(
+        { facingMode: "environment" },
+        {
+          fps: 10,
+          qrbox: { width: 230, height: 230 },
+          aspectRatio: 1
+        },
+        async (decodedText) => {
+          if (stopped) return;
 
-      setMessage({
-        type: "success",
-        text: `${result.participant.full_name} — présence validée (${result.participant.matricule}).`
-      });
+          // Empêcher plusieurs lectures du même QR
+          stopped = true;
 
-      setManualCode("");
-      await refresh();
+          await validate(decodedText);
+
+          // Fermer le scanner après le traitement
+          setScannerOn(false);
+        },
+        () => {}
+      );
     } catch (e) {
       setMessage({
         type: "error",
-        text: e.message || "Pointage impossible."
+        text: "Caméra inaccessible. Autorise l'accès à la caméra ou utilise la saisie manuelle."
       });
-      await refresh().catch(() => {});
-    } finally {
-      setBusy(false);
+      setScannerOn(false);
     }
-  }
+  };
 
-  useEffect(() => {
-    if (!scannerOn) return undefined;
+  start();
 
-    let scanner;
-    let stopped = false;
+  return () => {
+    stopped = true;
 
-    const start = async () => {
-      try {
-        scanner = new Html5Qrcode("nq-qr-reader");
+    if (scanner?.isScanning) {
+      scanner.stop().catch(() => {});
+    }
 
-        await scanner.start(
-          { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 230, height: 230 }, aspectRatio: 1 },
-          async (decodedText) => {
-            if (busy || stopped) return;
-            stopped = true;
-
-            await validate(decodedText);
-
-            if (scanner && scanner.isScanning) {
-              try { await scanner.pause(true); } catch {}
-
-              window.setTimeout(() => {
-                if (!stopped || !scanner?.isScanning) return;
-                try {
-                  scanner.resume();
-                  stopped = false;
-                } catch {}
-              }, 1300);
-            }
-          },
-          () => {}
-        );
-      } catch (e) {
-        setMessage({
-          type: "error",
-          text: "Caméra inaccessible. Autorise l'accès à la caméra ou utilise la saisie manuelle."
-        });
-      }
-    };
-
-    start();
-
-    return () => {
-      stopped = true;
-      if (scanner?.isScanning) scanner.stop().catch(() => {});
-      scanner?.clear().catch(() => {});
-    };
-  }, [scannerOn, agent, busy]);
+    scanner?.clear().catch(() => {});
+  };
+}, [scannerOn, agent]);
 
   async function handleImport(event) {
     const file = event.target.files?.[0];
@@ -190,7 +201,65 @@ export default function AdminAttendance() {
     : 0;
 
   return (
+    
     <AdminLayout>
+      {scanResult && (
+  <div className="attendance-success-overlay">
+    <div className="attendance-success-card">
+
+      <div className="attendance-success-icon">
+        <CheckCircle2 size={42} />
+      </div>
+
+      <span className="attendance-success-label">
+        POINTAGE CONFIRMÉ
+      </span>
+
+      <h2>Présence enregistrée !</h2>
+
+      <p className="attendance-success-intro">
+        Le participant a été enregistré avec succès.
+      </p>
+
+      <div className="attendance-success-person">
+        <span>PARTICIPANT</span>
+        <strong>{scanResult.full_name}</strong>
+
+        <div className="attendance-success-matricule">
+          {scanResult.matricule}
+        </div>
+
+        {scanResult.phone && (
+          <p>Téléphone : {scanResult.phone}</p>
+        )}
+
+        {scanResult.email && (
+          <p>E-mail : {scanResult.email}</p>
+        )}
+
+        {scanResult.commune && (
+          <p>Commune : {scanResult.commune}</p>
+        )}
+      </div>
+
+      <button
+        type="button"
+        className="attendance-success-continue"
+        onClick={() => {
+          setScanResult(null);
+          setMessage(null);
+        }}
+      >
+        Continuer le pointage
+      </button>
+
+      <p className="attendance-success-note">
+        Vous pouvez maintenant scanner le billet suivant.
+      </p>
+
+    </div>
+  </div>
+)}
       <div className="page-heading">
         <span className="admin-overline">CÉRÉMONIE DE LANCEMENT</span>
         <h2>Gestion des présences</h2>

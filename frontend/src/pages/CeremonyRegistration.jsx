@@ -407,7 +407,7 @@ export default function CeremonyRegistration() {
             )}
 
             <p className="ceremony-ticket-note">
-              Pensez bien conservez ce billet  pour le jour de la cérémonie.
+              Pensez bien conservez ce billet  pour le jour de la cérémonie.Faites une capture d'ecran ou télécharger le ticket
             </p>
 
             <a

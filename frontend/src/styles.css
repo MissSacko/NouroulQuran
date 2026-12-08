@@ -3703,3 +3703,143 @@
     padding: 22px 14px;
   }
 }
+
+/* =========================================
+   CONFIRMATION DU POINTAGE QR
+========================================= */
+
+.attendance-success-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(3, 32, 28, .78);
+  backdrop-filter: blur(5px);
+}
+
+.attendance-success-card {
+  width: 100%;
+  max-width: 430px;
+  padding: 32px 25px;
+  border-radius: 20px;
+  background: #FAF4EB;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .2);
+  animation: attendance-success-in .25s ease-out;
+}
+
+@keyframes attendance-success-in {
+  from {
+    opacity: 0;
+    transform: translateY(15px) scale(.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.attendance-success-icon {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  background: #E3F1E8;
+  color: #218653;
+}
+
+.attendance-success-label {
+  color: #88551F;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.attendance-success-card h2 {
+  margin: 9px 0;
+  color: #03201C;
+  font-size: 25px;
+}
+
+.attendance-success-intro {
+  color: #687773;
+  font-size: 13px;
+}
+
+.attendance-success-person {
+  margin: 23px 0;
+  padding: 20px 14px;
+  border: 1px solid #E6DED0;
+  border-radius: 13px;
+  background: #FFFFFF;
+}
+
+.attendance-success-person > span {
+  display: block;
+  margin-bottom: 8px;
+  color: #88551F;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.attendance-success-person > strong {
+  display: block;
+  color: #03201C;
+  font-size: 19px;
+}
+
+.attendance-success-matricule {
+  display: inline-block;
+  margin: 12px 0;
+  padding: 8px 14px;
+  border-radius: 7px;
+  background: #EAF1ED;
+  color: #174942;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.attendance-success-person p {
+  margin: 5px 0;
+  color: #687773;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.attendance-success-continue {
+  width: 100%;
+  min-height: 50px;
+  border: none;
+  border-radius: 10px;
+  background: #03201C;
+  color: #FAF4EB;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.attendance-success-continue:hover {
+  background: #174942;
+}
+
+.attendance-success-note {
+  margin: 13px 0 0;
+  color: #687773;
+  font-size: 11px;
+}
+
+@media (max-width: 480px) {
+  .attendance-success-card {
+    padding: 27px 19px;
+  }
+
+  .attendance-success-card h2 {
+    font-size: 22px;
+  }
+}

@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { Html5Qrcode } from "html5-qrcode";
 import {
   Search,
@@ -44,6 +44,67 @@ export default function AdminAttendance() {
   const [deletingId, setDeletingId] = useState(null);
   const [message, setMessage] = useState(null);
   const [scannerOn, setScannerOn] = useState(false);
+  const audioContextRef = useRef(null);
+
+// Préparer le son après une interaction de l'utilisateur
+function unlockAudio() {
+  const AudioContextClass =
+    window.AudioContext || window.webkitAudioContext;
+
+  if (!AudioContextClass) return;
+
+  if (!audioContextRef.current) {
+    audioContextRef.current = new AudioContextClass();
+  }
+
+  if (audioContextRef.current.state === "suspended") {
+    audioContextRef.current.resume();
+  }
+}
+
+// Jouer le son de succès ou d'erreur
+function playScanSound(type) {
+  const audio = audioContextRef.current;
+
+  if (!audio || audio.state !== "running") return;
+
+  const now = audio.currentTime;
+
+  const notes =
+    type === "success"
+      ? [
+          { frequency: 660, delay: 0 },
+          { frequency: 880, delay: 0.16 },
+        ]
+      : [
+          { frequency: 220, delay: 0 },
+          { frequency: 165, delay: 0.2 },
+        ];
+
+  notes.forEach(({ frequency, delay }) => {
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+
+    oscillator.type = "sine";
+    oscillator.frequency.value = frequency;
+
+    gain.gain.setValueAtTime(0.0001, now + delay);
+    gain.gain.exponentialRampToValueAtTime(
+      0.18,
+      now + delay + 0.02
+    );
+    gain.gain.exponentialRampToValueAtTime(
+      0.0001,
+      now + delay + 0.18
+    );
+
+    oscillator.connect(gain);
+    gain.connect(audio.destination);
+
+    oscillator.start(now + delay);
+    oscillator.stop(now + delay + 0.2);
+  });
+}
 
   // Charger les statistiques et les participants
   const refresh = useCallback(async () => {
@@ -116,6 +177,7 @@ export default function AdminAttendance() {
         type: "success",
         text: `${result.participant.full_name} — présence validée (${result.participant.matricule}).`,
       });
+      
 
       setManualCode("");
       await refresh();
