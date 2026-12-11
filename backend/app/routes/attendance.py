@@ -1,4 +1,5 @@
 import csv
+import hmac
 import io
 import re
 import unicodedata
@@ -23,7 +24,7 @@ def _authorized():
             "change-me", "changeme", "change_me",
             "remplace-moi-par-une-cle-longue-et-aleatoire", ""
         }
-        and key == configured
+        and hmac.compare_digest(key.encode(), configured.encode())
     )
 
 
@@ -92,7 +93,7 @@ def import_participants():
     except UnicodeDecodeError:
         content = raw.decode("latin-1")
     try:
-        dialect = csv.Sniffer().sniff(content[:4096], delimiters=",;\\t")
+        dialect = csv.Sniffer().sniff(content[:4096], delimiters=",;\t")
     except csv.Error:
         dialect = csv.excel
         dialect.delimiter = ","

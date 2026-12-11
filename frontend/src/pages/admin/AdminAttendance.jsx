@@ -1,17 +1,8 @@
-
-import { useCallback, useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
 import {
-  Search,
-  Users,
-  UserCheck,
-  UserRoundX,
-  ScanLine,
-  Upload,
-  RefreshCw,
-  CheckCircle2,
-  AlertCircle,
-  Trash2,
+  Search, Users, UserCheck, UserRoundX, ScanLine,
+  Upload, RefreshCw, CheckCircle2, AlertCircle, Trash2
 } from "lucide-react";
 
 import AdminLayout from "../../components/admin/AdminLayout";
@@ -23,19 +14,31 @@ import {
   deleteAttendanceParticipant,
 } from "../../services/api";
 
-export default function AdminAttendance() {
-  const [stats, setStats] = useState({
-    total: 0,
-    present: 0,
-    pending: 0,
-  });
+const READER_ID = "nq-qr-reader";
+const AGENT_STORAGE_KEY = "nq_attendance_agent";
 
+// Délai pendant lequel un scan est ignoré après un pointage (anti double-scan)
+const SCAN_COOLDOWN_MS = 1500;
+// Un même QR code n'est pas retraité avant ce délai
+const SAME_CODE_WINDOW_MS = 4000;
+
+// Le backend renvoie des dates UTC sans suffixe "Z" : on l'ajoute.
+function formatCheckInDate(value) {
+  if (!value) return "";
+  const iso = /(Z|[+-]\d{2}:?\d{2})$/i.test(value) ? value : `${value}Z`;
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("fr-FR");
+}
+
+export default function AdminAttendance() {
+  const [stats, setStats] = useState({ total: 0, present: 0, pending: 0 });
   const [participants, setParticipants] = useState([]);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [status, setStatus] = useState("all");
 
   const [agent, setAgent] = useState(
-    localStorage.getItem("nq_attendance_agent") || ""
+    () => localStorage.getItem(AGENT_STORAGE_KEY) || ""
   );
 
   const [manualCode, setManualCode] = useState("");
@@ -44,101 +47,109 @@ export default function AdminAttendance() {
   const [deletingId, setDeletingId] = useState(null);
   const [message, setMessage] = useState(null);
   const [scannerOn, setScannerOn] = useState(false);
-  const audioContextRef = useRef(null);
 
-// Préparer le son après une interaction de l'utilisateur
-function unlockAudio() {
-  const AudioContextClass =
-    window.AudioContext || window.webkitAudioContext;
+  // -----------------------------------------------------------------
+  // Refs : les callbacks du scanner doivent toujours lire les DERNIÈRES
+  // valeurs sans que l'effet de la caméra ne soit relancé.
+  // -----------------------------------------------------------------
+  const agentRef = useRef(agent);
+  const busyRef = useRef(false);
+  const scanLockedRef = useRef(false);
+  const lastScanRef = useRef({ code: "", at: 0 });
+  const validateRef = useRef(null);
+  const scannerQueueRef = useRef(Promise.resolve());
+  const successAudioRef = useRef(null);
+  const errorAudioRef = useRef(null);
 
-  if (!AudioContextClass) return;
+  useEffect(() => {
+    agentRef.current = agent;
+  }, [agent]);
 
-  if (!audioContextRef.current) {
-    audioContextRef.current = new AudioContextClass();
+  // -----------------------------------------------------------------
+  // Sons (fichiers présents dans /public/media/audio)
+  // -----------------------------------------------------------------
+  useEffect(() => {
+    const success = new Audio("/media/audio/scan-success.mp3");
+    const error = new Audio("/media/audio/scan-error.mp3");
+    success.preload = "auto";
+    error.preload = "auto";
+    successAudioRef.current = success;
+    errorAudioRef.current = error;
+
+    return () => {
+      success.pause();
+      error.pause();
+      successAudioRef.current = null;
+      errorAudioRef.current = null;
+    };
+  }, []);
+
+  // À appeler depuis un clic : autorise la lecture audio par le navigateur.
+  function unlockAudio() {
+    [successAudioRef.current, errorAudioRef.current].forEach((audio) => {
+      if (!audio) return;
+      audio.muted = true;
+      audio
+        .play()
+        .then(() => {
+          audio.pause();
+          audio.currentTime = 0;
+          audio.muted = false;
+        })
+        .catch(() => {
+          audio.muted = false;
+        });
+    });
   }
 
-  if (audioContextRef.current.state === "suspended") {
-    audioContextRef.current.resume();
+  function playScanSound(type) {
+    const audio =
+      type === "success" ? successAudioRef.current : errorAudioRef.current;
+    if (!audio) return;
+
+    audio.pause();
+    audio.currentTime = 0;
+    audio.muted = false;
+    audio.play().catch(() => {});
   }
-}
 
-// Jouer le son de succès ou d'erreur
-function playScanSound(type) {
-  const audio = audioContextRef.current;
-
-  if (!audio || audio.state !== "running") return;
-
-  const now = audio.currentTime;
-
-  const notes =
-    type === "success"
-      ? [
-          { frequency: 660, delay: 0 },
-          { frequency: 880, delay: 0.16 },
-        ]
-      : [
-          { frequency: 220, delay: 0 },
-          { frequency: 165, delay: 0.2 },
-        ];
-
-  notes.forEach(({ frequency, delay }) => {
-    const oscillator = audio.createOscillator();
-    const gain = audio.createGain();
-
-    oscillator.type = "sine";
-    oscillator.frequency.value = frequency;
-
-    gain.gain.setValueAtTime(0.0001, now + delay);
-    gain.gain.exponentialRampToValueAtTime(
-      0.18,
-      now + delay + 0.02
-    );
-    gain.gain.exponentialRampToValueAtTime(
-      0.0001,
-      now + delay + 0.18
-    );
-
-    oscillator.connect(gain);
-    gain.connect(audio.destination);
-
-    oscillator.start(now + delay);
-    oscillator.stop(now + delay + 0.2);
-  });
-}
-
-  // Charger les statistiques et les participants
+  // -----------------------------------------------------------------
+  // Chargement des données
+  // -----------------------------------------------------------------
   const refresh = useCallback(async () => {
     const [nextStats, rows] = await Promise.all([
       getAttendanceStats(),
-      getAttendanceParticipants({ search, status }),
+      getAttendanceParticipants({ search: debouncedSearch, status }),
     ]);
-
     setStats(nextStats);
     setParticipants(rows);
-  }, [search, status]);
+  }, [debouncedSearch, status]);
+
+  // Anti-rafale : on attend 300 ms après la dernière frappe
+  useEffect(() => {
+    const id = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => window.clearTimeout(id);
+  }, [search]);
 
   useEffect(() => {
     let alive = true;
-
     setLoading(true);
 
     Promise.all([
       getAttendanceStats(),
-      getAttendanceParticipants({ search, status }),
+      getAttendanceParticipants({ search: debouncedSearch, status }),
     ])
       .then(([nextStats, rows]) => {
-        if (alive) {
-          setStats(nextStats);
-          setParticipants(rows);
-        }
+        if (!alive) return;
+        setStats(nextStats);
+        setParticipants(rows);
       })
       .catch((e) => {
-        if (alive) {
-          setMessage({
-            type: "error",
-            text: e.message || "Impossible de charger les participants.",
-          });
-        }
+        if (!alive) return;
+        setMessage({
+          type: "error",
+          text: e.message || "Impossible de charger les participants.",
+        });
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -147,118 +158,165 @@ function playScanSound(type) {
     return () => {
       alive = false;
     };
-  }, [search, status]);
+  }, [debouncedSearch, status]);
 
-  // Valider une présence
+  // -----------------------------------------------------------------
+  // Validation d'une présence (ne lève JAMAIS d'exception)
+  // -----------------------------------------------------------------
   async function validate(code) {
     const clean = (code || "").trim().toUpperCase();
-
     if (!clean) return;
 
-    if (!agent.trim()) {
+    const agentName = agentRef.current.trim();
+
+    if (!agentName) {
       setMessage({
         type: "error",
         text: "Saisis d'abord le nom de l'agent d'accueil.",
       });
+      playScanSound("error");
       return;
     }
 
-    if (busy) return;
+    if (busyRef.current) return;
 
+    busyRef.current = true;
     setBusy(true);
     setMessage(null);
 
     try {
-      localStorage.setItem("nq_attendance_agent", agent.trim());
+      localStorage.setItem(AGENT_STORAGE_KEY, agentName);
 
-      const result = await checkInParticipant(clean, agent.trim());
+      const result = await checkInParticipant(clean, agentName);
 
       setMessage({
         type: "success",
         text: `${result.participant.full_name} — présence validée (${result.participant.matricule}).`,
       });
-      
-
       setManualCode("");
-      await refresh();
+      playScanSound("success");
     } catch (e) {
       setMessage({
         type: "error",
         text: e.message || "Pointage impossible.",
       });
-
-      await refresh().catch(() => {});
+      playScanSound("error");
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
+
+    // Le tableau se met à jour en arrière-plan : un échec ici ne doit pas
+    // faire croire que le pointage a échoué.
+    refresh().catch(() => {});
   }
 
+  // Toujours pointer vers la dernière version de validate
+  validateRef.current = validate;
+
+  // -----------------------------------------------------------------
   // Scanner QR
+  //
+  // RÈGLES (c'est ce qui causait la page blanche) :
+  //  1. L'effet ne dépend QUE de `scannerOn` : jamais de busy / agent.
+  //  2. La caméra reste allumée entre deux scans ; on se contente
+  //     d'ignorer les scans pendant la validation (verrou + délai).
+  //  3. stop() / clear() sont toujours enveloppés dans try/catch, car la
+  //     librairie lève des exceptions de type string de façon synchrone.
+  //  4. Démarrage et arrêt sont sérialisés dans une file : en dev
+  //     (React StrictMode) l'effet est joué deux fois, et deux caméras
+  //     ne doivent jamais se disputer le même <div>.
+  // -----------------------------------------------------------------
   useEffect(() => {
     if (!scannerOn) return undefined;
 
-    let scanner;
-    let stopped = false;
+    let cancelled = false;
+    let instance = null;
 
-    const start = async () => {
+    scanLockedRef.current = false;
+
+    const handleDecode = (decodedText) => {
+      if (cancelled || scanLockedRef.current || busyRef.current) return;
+
+      const code = (decodedText || "").trim().toUpperCase();
+      if (!code) return;
+
+      const now = Date.now();
+      const last = lastScanRef.current;
+      if (last.code === code && now - last.at < SAME_CODE_WINDOW_MS) return;
+
+      scanLockedRef.current = true;
+      lastScanRef.current = { code, at: now };
+
+      Promise.resolve(validateRef.current?.(code))
+        .catch(() => {})
+        .finally(() => {
+          window.setTimeout(() => {
+            scanLockedRef.current = false;
+          }, SCAN_COOLDOWN_MS);
+        });
+    };
+
+    const startTask = async () => {
+      if (cancelled) return;
+
       try {
-        scanner = new Html5Qrcode("nq-qr-reader");
-
-        await scanner.start(
+        instance = new Html5Qrcode(READER_ID);
+        await instance.start(
           { facingMode: "environment" },
-          {
-            fps: 10,
-            qrbox: { width: 230, height: 230 },
-            aspectRatio: 1,
-          },
-          async (decodedText) => {
-            if (busy || stopped) return;
-
-            stopped = true;
-            await validate(decodedText);
-
-            if (scanner && scanner.isScanning) {
-              try {
-                await scanner.pause(true);
-              } catch {}
-
-              window.setTimeout(() => {
-                if (!stopped || !scanner?.isScanning) return;
-
-                try {
-                  scanner.resume();
-                  stopped = false;
-                } catch {}
-              }, 1300);
-            }
-          },
+          { fps: 10, qrbox: { width: 230, height: 230 }, aspectRatio: 1 },
+          handleDecode,
           () => {}
         );
       } catch (e) {
-        setMessage({
-          type: "error",
-          text: "Caméra inaccessible. Autorise l'accès à la caméra ou utilise la saisie manuelle.",
-        });
+        console.error("Erreur caméra :", e);
+        if (!cancelled) {
+          setMessage({
+            type: "error",
+            text: "Caméra inaccessible. Autorise l'accès à la caméra ou utilise la saisie manuelle.",
+          });
+          playScanSound("error");
+          setScannerOn(false);
+        }
       }
     };
 
-    start();
+    const teardownTask = async () => {
+      const scanner = instance;
+      instance = null;
+      if (!scanner) return;
+
+      try {
+        if (scanner.isScanning) await scanner.stop();
+      } catch (e) {
+        console.warn("Arrêt du scanner :", e);
+      }
+
+      try {
+        scanner.clear();
+      } catch (e) {
+        console.warn("Nettoyage du scanner :", e);
+      }
+    };
+
+    scannerQueueRef.current = scannerQueueRef.current
+      .then(startTask)
+      .catch(() => {});
 
     return () => {
-      stopped = true;
-
-      if (scanner?.isScanning) {
-        scanner.stop().catch(() => {});
-      }
-
-      scanner?.clear().catch(() => {});
+      cancelled = true;
+      scannerQueueRef.current = scannerQueueRef.current
+        .then(teardownTask)
+        .catch(() => {});
     };
-  }, [scannerOn, agent, busy]);
+  }, [scannerOn]);
 
-  // Importer un fichier CSV
+  // -----------------------------------------------------------------
+  // Import CSV
+  // -----------------------------------------------------------------
   async function handleImport(event) {
-    const file = event.target.files?.[0];
-
+    const input = event.target;
+    const file = input.files?.[0];
     if (!file) return;
 
     setBusy(true);
@@ -274,22 +332,20 @@ function playScanSound(type) {
 
       await refresh();
     } catch (e) {
-      setMessage({
-        type: "error",
-        text: e.message || "Import impossible.",
-      });
+      setMessage({ type: "error", text: e.message || "Import impossible." });
     } finally {
       setBusy(false);
-      event.target.value = "";
+      input.value = "";
     }
   }
 
-  // Supprimer un participant
+  // -----------------------------------------------------------------
+  // Suppression
+  // -----------------------------------------------------------------
   async function handleDelete(participant) {
     const confirmed = window.confirm(
       `Veux-tu vraiment supprimer l'inscription de ${participant.full_name} (${participant.matricule}) ?`
     );
-
     if (!confirmed) return;
 
     setDeletingId(participant.id);
@@ -379,7 +435,11 @@ function playScanSound(type) {
 
           <button
             className="attendance-outline-btn"
-            onClick={() => setScannerOn((v) => !v)}
+            type="button"
+            onClick={() => {
+              unlockAudio();
+              setScannerOn((v) => !v);
+            }}
           >
             <ScanLine size={17} />
             {scannerOn ? "Fermer le scanner" : "Activer la caméra"}
@@ -427,6 +487,7 @@ function playScanSound(type) {
               </div>
 
               <button
+                type="button"
                 disabled={busy || manualCode.length !== 4}
                 onClick={() => validate(`NQ-2026-${manualCode}`)}
               >
@@ -485,11 +546,12 @@ function playScanSound(type) {
 
           <button
             className="attendance-refresh"
+            type="button"
             onClick={() =>
               refresh().catch((e) =>
                 setMessage({
                   type: "error",
-                  text: e.message,
+                  text: e.message || "Actualisation impossible.",
                 })
               )
             }
@@ -553,14 +615,7 @@ function playScanSound(type) {
 
                     <td>
                       {p.checked_in_by || "—"}
-                      <small>
-                        {p.checked_in_at
-                          ? new Date(
-                              p.checked_in_at +
-                                (p.checked_in_at.endsWith("Z") ? "" : "Z")
-                            ).toLocaleString("fr-FR")
-                          : ""}
-                      </small>
+                      <small>{formatCheckInDate(p.checked_in_at)}</small>
                     </td>
 
                     <td>

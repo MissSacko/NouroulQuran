@@ -25,6 +25,9 @@ elif database_url.startswith("postgresql://"):
 class Config:
     SQLALCHEMY_DATABASE_URI = database_url
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ENGINE_OPTIONS = {
+    "pool_pre_ping": True,
+    "pool_recycle": 240,}
 
     FRONTEND_ORIGIN = os.getenv(
         "FRONTEND_ORIGIN",

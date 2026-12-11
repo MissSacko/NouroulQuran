@@ -1,3 +1,4 @@
+import hmac
 from datetime import date, time
 
 from flask import Blueprint, jsonify, request
@@ -29,7 +30,7 @@ def check_admin_key():
         provided_key
         and configured_key
         and configured_key.lower() not in {"change-me", "changeme", "change_me", "remplace-moi-par-une-cle-longue-et-aleatoire", ""}
-        and provided_key == configured_key
+        and hmac.compare_digest(provided_key.encode(), configured_key.encode())
     )
 
 

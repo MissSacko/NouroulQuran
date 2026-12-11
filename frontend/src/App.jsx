@@ -18,6 +18,7 @@ import AdminEvents from './pages/admin/AdminEvents'
 import AdminContacts from './pages/admin/AdminContacts'
 import CeremonyRegistration from './pages/CeremonyRegistration'
 import AdminAttendance from './pages/admin/AdminAttendance'
+import ErrorBoundary from './components/ErrorBoundary'
 
 function ScrollManager() {
   const { pathname, hash } = useLocation()
@@ -39,6 +40,7 @@ function PublicShell() {
   const isAdmin = location.pathname.startsWith('/admin')
   return <>
     {!isAdmin && <Navbar />}
+    <ErrorBoundary key={location.pathname}>
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/inscription-ceremonie" element={<CeremonyRegistration />}/>
@@ -58,6 +60,7 @@ function PublicShell() {
       <Route path="/admin/attendance" element={<AdminAttendance />} />
       <Route path="*" element={<main className="section"><div className="container"><h1>Page introuvable</h1><p>Cette page n’existe pas.</p></div></main>} />
     </Routes>
+    </ErrorBoundary>
     {!isAdmin && <Footer />}
   </>
 }
